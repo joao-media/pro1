@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1a1712">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,9 +178,11 @@ small:empty{display:none!important}
   <div id="libacts"><button id="addfolder">+ New folder</button><button id="movemode">Move patches</button></div>
   <div id="newfolder" hidden><div><input id="foldername" placeholder="Folder name" aria-label="New folder name" autocomplete="off"><button id="makefolder">Create</button></div><small id="foldermsg"></small></div>
   <div id="chips" hidden></div>
+  <p id="holdhint">Hold a patch for more options</p>
   <div id="quick" class="list"></div>
 </div>
 <div id="movebar" class="warm" hidden><button id="moveto"></button></div>
+<div id="quickmenu" class="warm" hidden><div><header><h2 id="qname"></h2><button id="qclose" aria-label="Close">✕</button></header><div id="qacts"></div></div></div>
 <div id="mover" class="warm" hidden><div><header><h2>Move to</h2><button id="closemover" aria-label="Cancel">✕</button></header><div id="dests"></div><footer><input id="newdest" placeholder="New folder" aria-label="New folder to move into" autocomplete="off"><button id="makemove">Create &amp; move</button></footer></div></div>
 <input type="file" id="photofile" accept="image/*" hidden>
 <div id="photoview" hidden><header><button id="pclose" aria-label="Close photo">✕</button><span id="ptitle"></span><button id="preplace">Replace</button><button id="premove">Remove</button></header><div id="pstage"><img id="pimg" alt="Photo of the synth" draggable="false"></div></div>
@@ -188,7 +190,7 @@ small:empty{display:none!important}
   <div id="top"><input id="name" placeholder="Preset name"><button id="camera" aria-label="Add photo"><svg viewBox="0 0 24 20" aria-hidden="true"><path d="M2 5h4.5L8.5 2h7l2 3H22v13H2z"/><circle cx="12" cy="11" r="4"/></svg></button><button id="save" class="on">Save</button></div>
   <div class="hero"><svg id="map" role="img" aria-label="Synth panel overview. Tap a section to edit it."></svg><button id="open">Full view <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7 1h4v4M11 1 7 5M5 11H1V7M1 11l4-4"/></svg></button></div>
   <section class="hw"><svg id="zoom"></svg><div id="editor"></div></section>
-  <div class="framed"><h2>Folder</h2><input id="folder" placeholder="Choose or type" aria-label="Folder" autocomplete="off"><div id="folders" hidden></div></div>
+  <div class="framed"><h2>Folder</h2><input id="folder" placeholder="Type a new folder" aria-label="Folder" autocomplete="off"><div id="folders" hidden></div></div>
   <div class="framed"><h2>Notes</h2><textarea id="notes" rows="4" aria-label="Notes" placeholder="Wheels, external gear, song..."></textarea></div>
   <div class="row"><button id="dup">Save as copy</button><button id="del">Delete patch</button></div>
   <div class="row"><button id="pdf">Export preset to PDF</button></div>
@@ -252,7 +254,7 @@ function drawSwitch(c,v){
   return o;
 }
 // Limp cables, each at its own height: the shortest run low, the longest high.
-function slack(cables){
+function slack(cables,base=86,k=1){
   const span=c=>Math.abs(jack(c[1])[2]-jack(c[0])[2]);
   const order=cables.map((_,i)=>i).sort((a,b)=>span(cables[a])-span(cables[b]));
   const n=cables.length, step=n>1?Math.min(44,125/(n-1)):0;
@@ -261,14 +263,14 @@ function slack(cables){
     const rise=(n>1?85+order.indexOf(i)*step:130)+[0,7,-5,4,-3][i%5];   // height above the jacks
     const lean=[26,48,16,38,58][i%5]*(far>400?.8:1), at=[.4,.6,.46,.56,.5][i%5], long=far>200;
     const mid=long?rise*[.78,.9,.72,.86,.82][i%5]:rise, up=long?rise*1.32:rise*1.16;
-    const x=v=>Math.round(v), y=v=>Math.round(86-v), mx=x1+d*at;
+    const x=v=>Math.round(v), y=v=>Math.round(base-v*k), mx=x1+d*at;
     // both halves meet with a level tangent, so the line never kinks
-    return `M${x1} 86C${x(x1-out*lean)} ${y(up*.9)} ${x(mx-d*at*.5)} ${y(mid)} ${x(mx)} ${y(mid)}`+
-      `C${x(mx+d*(1-at)*.5)} ${y(mid)} ${x(x2+out*lean*.7)} ${y(up)} ${x2} 86`;
+    return `M${x1} ${base}C${x(x1-out*lean)} ${y(up*.9)} ${x(mx-d*at*.5)} ${y(mid)} ${x(mx)} ${y(mid)}`+
+      `C${x(mx+d*(1-at)*.5)} ${y(mid)} ${x(x2+out*lean*.7)} ${y(up)} ${x2} ${base}`;
   });
 }
 const WAVE={saw:'M-13 7L11 -9V7',tri:'M-14 7L0 -9L14 7',pul:'M-13 7H-5V-9H5V7H13'};
-function panelSVG(v,cables,sel,bare,only){
+function panelSVG(v,cables,sel,bare,only,arc=1){
   const has=(x,y)=>!only||(x>=only[0]&&x<only[2]&&y>=only[1]&&y<=only[3]);
   let o=only?'':'<rect x="10" y="0" width="1980" height="628" fill="#1f1c17"/>';
   if(!bare)[[12,46],[1946,42]].forEach(([x,w])=>{o+=`<svg x="${x}" y="2" width="${w}" height="624" viewBox="0 0 ${w} 624" overflow="hidden"><image href="${WOOD_V}" x="${x>100?-150:-40}" y="0" width="312" height="624"/><rect width="${w}" height="624" fill="none" stroke="#1d0d05" stroke-width="4"/><path d="M${x>100?3:w-3} 0V624" stroke="#d9a06a" stroke-opacity=".35" stroke-width="3"/></svg>`});
@@ -288,7 +290,7 @@ function panelSVG(v,cables,sel,bare,only){
   if(only)return o;
   o+='<path d="M703 86H755M1037 86H1088" stroke="#e8ddc2" stroke-width="3"/>';
   JACKS.forEach(([id,l,x])=>{o+=txt(x,52,l,11)+`<circle cx="${x}" cy="86" r="15" fill="#050505" stroke="#c9bfa6" stroke-width="3"/>`});
-  const paths=slack(cables);
+  const paths=slack(cables,86,arc);
   cables.forEach((cb,i)=>{const [a,b]=cb,col=tint(cb),x1=jack(a)[2],x2=jack(b)[2],path=paths[i];
     o+=`<path d="${path}" fill="none" stroke="#10222c" stroke-width="13" stroke-linecap="round" opacity=".5"/><path d="${path}" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round" opacity=".92"/>`+[x1,x2].map(x=>`<circle cx="${x}" cy="86" r="14" fill="${col}"/><circle cx="${x}" cy="86" r="5" fill="#333"/>`).join('')});
   // names of the plugged jacks stay readable over the cables
@@ -343,8 +345,9 @@ function schemSVG(v,cables){
     if(c.t==='k'){const a=ang(c,v[c.id]),p=pol(c.x,c.y,a,27);o+=`<circle cx="${c.x}" cy="${c.y}" r="29" fill="none" stroke="#e8ddc2" stroke-width="4"/><line x1="${c.x}" y1="${c.y}" x2="${p[0]}" y2="${p[1]}" stroke="#e8ddc2" stroke-width="7" stroke-linecap="round"/>`}
     else{const h=c.o.length===3?48:38,y=c.y-h/2;o+=`<rect x="${c.x-10}" y="${y}" width="20" height="${h}" rx="5" fill="none" stroke="#888" stroke-width="3"/><rect x="${c.x-7}" y="${y+3+v[c.id]/(c.o.length-1)*(h-20)}" width="14" height="14" rx="3" fill="#e8ddc2"/>`}});
   JACKS.forEach(j=>{o+=`<circle cx="${j[2]}" cy="72" r="14" fill="none" stroke="#c9bfa6" stroke-width="4"/>`});
-  cables.forEach((cb,i)=>{const col=tint(cb),x1=jack(cb[0])[2],x2=jack(cb[1])[2],d=24+(i%7)*4;
-    o+=`<path d="M${x1} 72C${x1} ${72+d} ${x2} ${72+d} ${x2} 72" fill="none" stroke="${col}" stroke-width="8"/>`+[x1,x2].map(x=>`<circle cx="${x}" cy="72" r="13" fill="${col}"/>`).join('')});
+  const paths=slack(cables,72);
+  cables.forEach((cb,i)=>{const col=tint(cb),x1=jack(cb[0])[2],x2=jack(cb[1])[2];
+    o+=`<path d="${paths[i]}" fill="none" stroke="#171511" stroke-width="17" stroke-linecap="round" opacity=".55"/><path d="${paths[i]}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round"/>`+[x1,x2].map(x=>`<circle cx="${x}" cy="72" r="13" fill="${col}"/>`).join('')});
   return o;
 }
 // The editor keeps the layout of the real panel. Sections share one scale and frame width;
@@ -361,7 +364,7 @@ function frame(w,h,name){
 function paint(){
   const all=schemSVG(cur.v,cur.cables);
   const [,name,x,y,x2,y2]=SECS.find(z=>z[0]===sec);
-  $('map').setAttribute('viewBox','20 -22 1980 664');
+  $('map').setAttribute('viewBox','20 -145 1980 787');
   $('map').innerHTML=all+`<rect x="${x-6}" y="${y-6}" width="${x2-x+12}" height="${y2-y+12}" rx="42" fill="#e8ddc2" fill-opacity=".14" stroke="#e8ddc2" stroke-width="6"/>`;
   if(sec==='patch'){$('zoom').setAttribute('viewBox','0 -14 600 444');$('zoom').innerHTML=patchSVG()}
   else{const l=layout(sec);$('zoom').setAttribute('viewBox',`0 0 ${l.w} ${l.h+48}`);
@@ -458,6 +461,7 @@ const cleanValues=v=>Object.fromEntries(PARTS.map(c=>{const n=Number(v[c.id]);co
 db.presets.forEach(p=>{p.cables=clean(p.cables);p.v=cleanValues(p.v||{})});
 function renderEdit(){
   ['name','folder','notes'].forEach(f=>$(f).value=cur[f]);
+  offerFolders();
   openSec(sec);
   if($('photofile').onchange)renderPhoto();
 }
@@ -602,12 +606,21 @@ const byId=id=>db.presets.find(p=>p.id===id);
 // last patches opened or saved, newest first
 db.recent=(db.recent||db.presets.map(p=>p.id).reverse()).filter(byId);
 const touch=id=>{db.recent=[id,...db.recent.filter(x=>x!==id)].slice(0,8);persist()};
+const ICON={
+  photo:'<path d="M2 5h4.5L8.5 2h7l2 3H22v13H2z"/><circle cx="12" cy="11" r="4"/>',
+  cable:'<circle cx="5" cy="5" r="3"/><circle cx="19" cy="15" r="3"/><path d="M5 8c0 12 14 -8 14 4"/>'};
+function badges(p){
+  const one=(k,label,n='')=>`<span role="img" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 20">${ICON[k]}</svg>${n}</span>`;
+  return (p.photo?one('photo','Has photo'):'')+(p.cables.length?one('cable',p.cables.length+' cables',p.cables.length):'');
+}
 function patchRow(p,sub){
   const open=el('button',{className:'name',onclick:e=>{
+    if(held){held=false;return}
     if(dirty&&!armed(e.currentTarget,'Tap again to discard changes'))return;
     cur=JSON.parse(JSON.stringify(p));dirty=false;renderEdit();openFull();touch(p.id);renderHome()}},
     el('b',{},p.name,el('small',{textContent:sub})),
-    el('span',{className:'plugs'},...p.cables.map(c=>el('i',{style:'background:'+tint(c)}))));
+    el('span',{className:'badges',innerHTML:badges(p)}));
+  holdable(open,p.id);
   return el('div',{className:'item'},open);
 }
 function renderHome(){
@@ -616,6 +629,49 @@ function renderHome(){
   const last=db.recent.map(byId).filter(Boolean).slice(0,3);
   $('recent').replaceChildren(...(last.length?last.map(p=>patchRow(p,p.folder)):[el('p',{className:'empty',textContent:'Your latest patches will show up here.'})]));
 }
+let held=false, holdTimer=0, menuTouched=false;
+function holdable(btn,id){
+  let x=0,y=0;
+  const stop=()=>clearTimeout(holdTimer);
+  const fire=()=>{stop();held=true;openQuick(id)};
+  btn.addEventListener('pointerdown',e=>{held=false;x=e.clientX;y=e.clientY;stop();holdTimer=setTimeout(fire,500)});
+  btn.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>10)stop()});
+  ['pointerup','pointercancel','pointerleave'].forEach(t=>btn.addEventListener(t,stop));
+  btn.addEventListener('contextmenu',e=>{e.preventDefault();if(!held)fire()});
+}
+function closeQuick(){$('quickmenu').hidden=true}
+function refresh(){renderHome();renderLib();markSave()}
+function openQuick(id){
+  const p=byId(id);if(!p)return;
+  menuTouched=false;
+  const item=(label,run,cls='')=>el('button',{type:'button',textContent:label,className:cls,onclick:e=>run(e.currentTarget)});
+  const at=db.setlist.indexOf(id);
+  $('qname').textContent=p.name;
+  $('qacts').replaceChildren(
+    item('Edit',b=>{
+      if(dirty&&cur.id!==id&&!armed(b,'Tap again to discard changes'))return;
+      if(!(dirty&&cur.id===id)){cur=JSON.parse(JSON.stringify(p));dirty=false}
+      closeQuick();touch(id);renderEdit();renderHome();show('edit')}),
+    item('Export to PDF',()=>{closeQuick();exportPatch(p)}),
+    item('Move to folder\u2026',()=>{closeQuick();single=id;openMover()}),
+    item('Duplicate',()=>{
+      const copy={...JSON.parse(JSON.stringify(p)),id:blank().id,name:p.name+' copy'};
+      db.presets.push(copy);closeQuick();touch(copy.id);refresh()}),
+    item(at<0?'Add to setlist':'Remove from setlist',()=>{
+      at<0?db.setlist.push(id):db.setlist.splice(at,1);persist();closeQuick();refresh()}),
+    item('Delete patch',b=>{
+      if(!armed(b,'Tap again to delete'))return;
+      db.presets=db.presets.filter(x=>x.id!==id);db.setlist=db.setlist.filter(x=>x!==id);db.recent=db.recent.filter(x=>x!==id);
+      if(cur.id===id){cur=blank();dirty=false;renderEdit();keepDraft()}
+      persist();closeQuick();refresh();sweepPhotos()},'danger'));
+  $('quickmenu').hidden=false;
+}
+// lifting the finger after the hold must not press anything: only a new touch inside the menu counts
+$('quickmenu').addEventListener('pointerdown',()=>{menuTouched=true});
+$('quickmenu').addEventListener('click',e=>{if(!menuTouched){e.stopPropagation();e.preventDefault()}},true);
+$('quickmenu').onclick=e=>{if(e.target===$('quickmenu'))closeQuick()};
+$('qclose').onclick=closeQuick;
+let single=null; // patch being moved from the quick menu
 let shelf=null; // folder shown in the Library, null = all
 function renameFolder(from,to,btn){
   to=to.trim();
@@ -654,11 +710,14 @@ function tickRow(p){
     onclick:()=>{on?picked.delete(p.id):picked.add(p.id);renderLib()}},el('i'),el('b',{textContent:p.name})));
 }
 function movePicked(dest){
+  const alone=single!==null, was=picked;
+  if(alone)picked=new Set([single]);
   db.presets.forEach(p=>{if(picked.has(p.id))p.folder=dest});
   // the patch open in Edit must follow, or its next Save would move it back
   if(picked.has(cur.id)){cur.folder=dest;$('folder').value=dest}
   if(dest&&!sameFolder(dest))db.folders=[...(db.folders||[]),dest];
-  const n=picked.size;picked=null;shelf=null;$('mover').hidden=true;
+  const n=picked.size;picked=alone?was:null;single=null;shelf=null;$('mover').hidden=true;
+  renderHome();
   persist();renderLib();const done=n+(n===1?' patch':' patches')+' moved to '+(dest||'No folder')+'.';say(done);setTimeout(()=>{if($('msg').textContent===done)say('')},2500);
 }
 function openMover(){
@@ -686,8 +745,8 @@ function renderLib(){
 }
 $('movemode').onclick=()=>{picked=picked?null:new Set();say('');renderLib()};
 $('moveto').onclick=openMover;
-$('closemover').onclick=()=>{$('mover').hidden=true};
-$('mover').onclick=e=>{if(e.target===$('mover'))$('mover').hidden=true};
+$('closemover').onclick=()=>{single=null;$('mover').hidden=true};
+$('mover').onclick=e=>{if(e.target===$('mover')){single=null;$('mover').hidden=true}};
 $('makemove').onclick=()=>{const n=$('newdest').value.trim();if(!n){$('newdest').focus();return}movePicked(sameFolder(n)||n)};
 $('newdest').onkeydown=e=>{if(e.key==='Enter')$('makemove').click()};
 $('addfolder').onclick=()=>{const box=$('newfolder');box.hidden=!box.hidden;$('foldermsg').textContent='';$('foldername').value='';if(!box.hidden)$('foldername').focus()};
@@ -716,20 +775,18 @@ function renderPicker(){
 $('more').onclick=()=>{note('');renderPicker();renderSet();$('tools').hidden=false;document.body.style.overflow='hidden'};
 $('closetools').onclick=()=>{$('tools').hidden=true;document.body.style.overflow='';renderLib()};
 $('golib').onclick=e=>stomp(e.currentTarget,()=>show('library'));
-// existing folders, offered while the Folder field is in use
+// existing folders are always on show; the one this patch is in is lit
 function offerFolders(){
-  const typed=$('folder').value.trim().toLowerCase();
-  let names=folderNames();
-  const exact=names.some(n=>n.toLowerCase()===typed);
-  if(typed&&!exact)names=names.filter(n=>n.toLowerCase().includes(typed));
-  $('folders').replaceChildren(...names.map(n=>el('button',{textContent:n,className:n===cur.folder?'on':'',
-    onpointerdown:e=>e.preventDefault(),
-    onclick:()=>{cur.folder=n;$('folder').value=n;dirty=true;$('folder').blur();$('folders').hidden=true}})));
+  const now=(cur.folder||'').trim().toLowerCase();
+  const names=folderNames();
+  $('folders').replaceChildren(...names.map(n=>{
+    const on=n.toLowerCase()===now;
+    return el('button',{type:'button',textContent:(on?'\u2713 ':'')+n,className:on?'on':'',ariaPressed:String(on),
+      onclick:()=>{cur.folder=on?'':n;$('folder').value=cur.folder;$('folder').blur();dirty=true;offerFolders();keepDraft();markSave()}});
+  }));
   $('folders').hidden=!names.length;
 }
-$('folder').addEventListener('focus',offerFolders);
 $('folder').addEventListener('input',offerFolders);
-$('folder').addEventListener('blur',()=>{$('folders').hidden=true});
 $('del').onclick=e=>{
   if(!armed(e.target,'Tap again to delete'))return;
   db.presets=db.presets.filter(x=>x.id!==cur.id);db.setlist=db.setlist.filter(x=>x!==cur.id);db.recent=db.recent.filter(x=>x!==cur.id);persist();
@@ -773,30 +830,110 @@ async function deliver(filename,blob){
   }catch(e){if(e.code!=='declined')say('Could not save the file ('+(e.code||e.message)+').')}
 }
 const safe=t=>(t||'preset').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'preset';
-function panelImage(p){
+// Page in points = an iPhone held sideways. Drawn on a canvas so the app's own fonts are used.
+const PW=852, PH=393, W=2556, H=1179, M=64, INK='#e8ddc2', MUTE='#968d78';
+const face=(px,fam='Michroma')=>`${px}px '${fam}', Optima, sans-serif`;
+async function newPage(){
+  await Promise.all([document.fonts.load(face(40)),document.fonts.load(face(40,'Uncial Antiqua'))]).catch(()=>{});
+  const c=el('canvas',{width:PW*4,height:PH*4}),g=c.getContext('2d');
+  g.scale(PW*4/W,PH*4/H);g.fillStyle='#171511';g.fillRect(0,0,W,H);g.textBaseline='alphabetic';
+  return {c,g};
+}
+function words(g,text,width){
+  const out=[];
+  for(const para of String(text).split('\n')){
+    let line='';
+    for(let w of para.split(' ')){
+      const next=line?line+' '+w:w;
+      if(g.measureText(next).width<=width){line=next;continue}
+      if(line)out.push(line);
+      while(g.measureText(w).width>width){let n=w.length;while(n>1&&g.measureText(w.slice(0,n)).width>width)n--;out.push(w.slice(0,n));w=w.slice(n)}
+      line=w;
+    }
+    out.push(line);
+  }
+  return out;
+}
+function header(g,title,sub){
+  let px=52;g.fillStyle=INK;g.textAlign='left';
+  do{g.font=face(px);px-=2}while(g.measureText(title).width>W-M*2-330&&px>24);
+  g.fillText(title,M,86);
+  g.font=face(24);g.fillStyle=MUTE;g.fillText(sub.toUpperCase(),M,130);
+  g.fillStyle=INK;g.fillRect(W-M-232,40,232,84);
+  g.fillStyle='#111';g.textAlign='center';g.font=face(54,'Uncial Antiqua');g.fillText('Pro~1',W-M-116,102);g.textAlign='left';
+  g.fillStyle='#3d372b';g.fillRect(M,150,W-M*2,2);
+}
+function panelImage(p,top,w,h){
   return new Promise((ok,fail)=>{
-    const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 -140 1980 768" width="2400" height="931"><style>${$('face').textContent}</style>${panelSVG(p.v,p.cables)}</svg>`;
-    const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=2400;c.height=931;const g=c.getContext('2d');g.fillStyle='#171511';g.fillRect(0,0,2400,931);g.drawImage(img,0,0);ok(c.toDataURL('image/jpeg',.92))};
-    img.onerror=fail;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 ${top} 1980 ${628-top}" width="${w}" height="${h}"><style>${$('face').textContent}</style>${panelSVG(p.v,p.cables,null,false,null,.76)}</svg>`;
+    // Safari needs a moment to apply the embedded fonts before the picture is drawn
+    const img=new Image();img.onload=()=>setTimeout(()=>ok(img),150);img.onerror=fail;
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
   });
 }
-const dark=d=>{d.setFillColor(23,21,17);d.rect(0,0,297,210,'F');d.setTextColor(232,221,194)};
-async function sheet(d,p){
-  dark(d);d.setFont('helvetica','bold');d.setFontSize(22);d.text(p.name||'Untitled',8,18);
-  d.setFont('helvetica','normal');d.setFontSize(10);d.text(['PRO-1',p.folder].filter(Boolean).join('  |  '),8,26);
-  d.addImage(await panelImage(p),'JPEG',8,33,281,109);
-  d.setFontSize(11);d.setFont('helvetica','bold');d.text('Cables',8,153);d.text('Notes',100,153);d.setFont('helvetica','normal');d.setFontSize(10);
-  (p.cables.length?p.cables:[null]).forEach((c,i)=>{d.setTextColor(c?tint(c):'#e8ddc2');d.text(c?jack(c[0])[1]+'  >  '+jack(c[1])[1]:'None',8,160+i*6)});d.setTextColor(232,221,194);
-  d.text(d.splitTextToSize(p.notes||'-',189).slice(0,10),100,160);
+const put=(d,c,first)=>{if(!first)d.addPage([PW,PH],'landscape');d.addImage(c.toDataURL('image/jpeg',.9),'JPEG',0,0,PW,PH,undefined,'FAST')};
+async function sheet(d,p,first){
+  const {c,g}=await newPage();
+  header(g,p.name||'Untitled',p.folder||'No folder');
+  const cables=p.cables, notes=p.notes.trim(), foot=cables.length||notes?270:0;
+  const top=cables.length?-88:-4, ratio=1980/(628-top);
+  let ph=H-170-foot-24, pw=ph*ratio;
+  if(pw>W-80){pw=W-80;ph=pw/ratio}
+  const py=170+(H-170-foot-24-ph)/2;
+  g.drawImage(await panelImage(p,top,Math.round(pw*1.6),Math.round(ph*1.6)),(W-pw)/2,py,pw,ph);
+  let rest=[];
+  if(foot){
+    const y=H-foot+22;let nx=M;
+    g.fillStyle='#3d372b';g.fillRect(M,H-foot-6,W-M*2,2);
+    if(cables.length){
+      g.fillStyle=MUTE;g.font=face(22);g.fillText('CABLES',M,y+12);
+      const cols=cables.length>5?2:1;
+      cables.forEach((cb,i)=>{
+        const x=M+Math.floor(i/5)*600, ly=y+54+(i%5)*40;
+        g.fillStyle=tint(cb);g.beginPath();g.arc(x+10,ly-9,10,0,7);g.fill();
+        g.fillStyle=INK;g.font=face(23);g.fillText(jack(cb[0])[1]+'  \u2192  '+jack(cb[1])[1],x+36,ly,550);
+      });
+      nx=M+cols*600+40;
+    }
+    if(notes){
+      g.fillStyle=MUTE;g.font=face(22);g.fillText('NOTES',nx,y+12);
+      g.fillStyle=INK;g.font=face(24);
+      const lines=words(g,notes,W-M-nx), fit=5, over=lines.length>fit;
+      lines.slice(0,over?fit-1:fit).forEach((t,i)=>g.fillText(t,nx,y+54+i*40));
+      if(over){rest=lines.slice(fit-1);g.fillStyle=MUTE;g.fillText('Continues on the next page',nx,y+54+(fit-1)*40)}
+    }
+  }
+  put(d,c,first);
+  if(rest.length){
+    // long notes are never cut: they carry on at a comfortable size
+    const probe=(await newPage()).g;probe.font=face(34);
+    const all=words(probe,notes,W-M*2);
+    for(let i=0;i<all.length;i+=16){
+      const n=await newPage();header(n.g,p.name||'Untitled','Notes');n.g.fillStyle=INK;n.g.font=face(34);
+      all.slice(i,i+16).forEach((t,k)=>n.g.fillText(t,M,220+k*60));put(d,n.c,false);
+    }
+  }
 }
-function makeDoc(){if(!window.jspdf){say('PDF library did not load. Check the connection.');return null}return new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'landscape'})}
-$('pdf').onclick=async()=>{const d=makeDoc();if(!d)return;await sheet(d,cur);deliver(safe(cur.name)+'.pdf',d.output('blob'))};
+function makeDoc(){if(!window.jspdf){say('PDF library did not load. Check the connection.');return null}return new window.jspdf.jsPDF({unit:'pt',format:[PW,PH],orientation:'landscape',compress:true})}
+async function exportPatch(p){
+  const d=makeDoc();if(!d)return;
+  try{await sheet(d,p,true);await deliver(safe(p.name)+'.pdf',d.output('blob'))}catch(e){say('Could not make the PDF.')}
+}
+$('pdf').onclick=()=>exportPatch(cur);
 $('setpdf').onclick=async()=>{
   if(!db.setlist.length){note('The setlist is empty.');return}
   const d=makeDoc();if(!d)return;
-  dark(d);d.setFontSize(18);d.text('Setlist',10,16);d.setFontSize(12);
-  db.setlist.forEach((id,i)=>{const row=i%22;if(i&&!row){d.addPage();dark(d);d.setFontSize(12)}d.text((i+1)+'. '+byId(id).name,10,28+row*8)});
-  for(const id of new Set(db.setlist)){d.addPage();await sheet(d,byId(id))}
+  for(let i=0;i<db.setlist.length;i+=16){
+    const {c,g}=await newPage();header(g,'Setlist',db.setlist.length+' patches');
+    db.setlist.slice(i,i+16).forEach((id,k)=>{
+      const x=M+Math.floor(k/8)*(W/2-M/2), y=250+(k%8)*112, p=byId(id);
+      g.fillStyle=MUTE;g.font=face(34);g.fillText(String(i+k+1).padStart(2,'0'),x,y);
+      g.fillStyle=INK;g.font=face(38);g.fillText(p.name,x+100,y,W/2-M-140);
+      g.fillStyle=MUTE;g.font=face(22);g.fillText((p.folder||'No folder').toUpperCase(),x+100,y+40,W/2-M-140);
+    });
+    put(d,c,i===0);
+  }
+  for(const id of new Set(db.setlist))await sheet(d,byId(id),false);
   deliver('setlist.pdf',d.output('blob'));
 };
 $('backup').onclick=async()=>{
@@ -901,6 +1038,27 @@ div#mover[hidden]{display:none}
 #camera.busy svg{opacity:.35}
 #edit .hero{margin-top:24px!important;padding-top:24px}
 #edit .hero #open{box-shadow:0 0 0 7px var(--bg)}
+#edit .hero{padding-top:12px}
+#folders button.on{background:var(--acc);color:#17140f;border-color:var(--acc)}
+.badges{display:flex;gap:10px;align-items:center;flex:none;color:var(--mute);font-size:10px}
+.badges span{display:flex;gap:4px;align-items:center}
+.badges svg{width:15px;height:13px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.item .name{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#holdhint{margin:14px 0 -4px;text-align:center;color:var(--mute);font:10px Michroma,Optima,sans-serif;letter-spacing:.06em}
+div#quickmenu.warm{position:fixed;inset:0;z-index:9;display:flex;align-items:flex-end;justify-content:center;min-height:0;margin:0;padding:20px 16px calc(24px + env(safe-area-inset-bottom));background:rgba(8,7,5,.82)}
+div#quickmenu[hidden]{display:none}
+#quickmenu>div{width:100%;max-width:420px;background:#201c16;border:1px solid #8d867a;border-radius:var(--r);padding:14px}
+#quickmenu header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+#qname{margin:0;font:400 12px Michroma,Optima,sans-serif;letter-spacing:.12em;overflow-wrap:anywhere}
+#qacts{display:flex;flex-direction:column;gap:6px}
+#quickmenu button{background:transparent;border:1px solid #45403a;padding:13px;font-size:11px;text-align:left}
+#qclose{padding:8px 12px!important}
+#qacts .danger{color:#d89a4e}
+/* iOS zooms the page when a field smaller than 16px gets focus */
+input,select,textarea,.warm input,.warm textarea,#edit input,#edit textarea,#library input{font-size:16px!important}
+#edit #name{letter-spacing:0;padding-left:10px;padding-right:8px}
+#edit #camera{width:46px}
+#edit #save{min-width:108px;padding:0 10px}
 /* installed app: keep clear of the home indicator and the side notches */
 nav{padding-bottom:max(16px,env(safe-area-inset-bottom));padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 div#movebar.warm{bottom:calc(96px + env(safe-area-inset-bottom))}

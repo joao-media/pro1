@@ -177,6 +177,7 @@ small:empty{display:none!important}
   <input id="find" placeholder="Search name or folder" aria-label="Search patches">
   <div id="libacts"><button id="addfolder">+ New folder</button><button id="movemode">Move patches</button></div>
   <div id="newfolder" hidden><div><input id="foldername" placeholder="Folder name" aria-label="New folder name" autocomplete="off"><button id="makefolder">Create</button></div><small id="foldermsg"></small></div>
+  <h2 id="shelfhead">Folders</h2>
   <div id="chips" hidden></div>
   <p id="holdhint">Hold a patch for more options</p>
   <div id="quick" class="list"></div>
@@ -775,6 +776,7 @@ function renderLib(){
   if(!folders.includes(shelf))shelf=null;
   $('chips').replaceChildren(...[null,...folders].map(f=>el('button',{textContent:f===null?'All':f||'No folder',className:f===shelf?'on':'',ariaPressed:String(f===shelf),onclick:()=>{shelf=f;renderLib()}})));
   $('chips').hidden=folders.length<2;
+  $('shelfhead').hidden=$('holdhint').hidden=!db.presets.length&&!folders.length;
   const q=$('find').value.toLowerCase();
   const found=db.presets.filter(p=>(shelf===null||p.folder===shelf)&&(p.name+' '+p.folder).toLowerCase().includes(q)).sort((a,b)=>abc(a.name,b.name));
   const bays=folders.filter(f=>shelf===null||f===shelf).map(f=>[f,found.filter(p=>p.folder===f)])
@@ -1207,6 +1209,11 @@ div#quickmenu.warm,div#setname.warm,#mover,#full,#lens,#photoview{animation:veil
 #lprev svg,#lnext svg,#lclose svg{display:block;stroke:#bdb399;stroke-width:2}
 #lenshead{height:50px;min-height:50px;padding:0 8px;box-sizing:border-box;border-bottom:1px solid #3a362d}
 #lenshead button{margin-top:0;margin-bottom:0;align-self:center}
+/* tools above, folders below */
+#library #shelfhead{display:flex;align-items:center;gap:14px;margin:36px 0 18px;font:400 10px Michroma,Optima,sans-serif;letter-spacing:.3em;text-transform:uppercase;color:var(--soft)}
+#library #shelfhead::before,#library #shelfhead::after{content:"";flex:1;height:5px;border-top:1px solid #5a5242;border-bottom:1px solid #5a5242}
+#library #shelfhead[hidden],#library #holdhint[hidden]{display:none}
+#library #chips{margin-top:0;justify-content:center}
 /* installed app: keep clear of the home indicator and the side notches */
 nav{padding-bottom:max(16px,env(safe-area-inset-bottom));padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 div#movebar.warm{bottom:calc(96px + env(safe-area-inset-bottom))}

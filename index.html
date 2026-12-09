@@ -183,6 +183,7 @@ small:empty{display:none!important}
 </div>
 <div id="movebar" class="warm" hidden><button id="moveto"></button></div>
 <div id="quickmenu" class="warm" hidden><div><header><h2 id="qname"></h2><button id="qclose" aria-label="Close">✕</button></header><div id="qacts"></div></div></div>
+<div id="setname" class="warm" hidden><form id="setform" role="dialog" aria-label="Name the setlist"><header><h2>Setlist name</h2><button type="button" id="setcancel" aria-label="Cancel">✕</button></header><input id="settitle" aria-label="Setlist name" autocomplete="off" maxlength="60"><button type="submit" id="setgo">Export PDF</button></form></div>
 <div id="mover" class="warm" hidden><div><header><h2>Move to</h2><button id="closemover" aria-label="Cancel">✕</button></header><div id="dests"></div><footer><input id="newdest" placeholder="New folder" aria-label="New folder to move into" autocomplete="off"><button id="makemove">Create &amp; move</button></footer></div></div>
 <input type="file" id="photofile" accept="image/*" hidden>
 <div id="photoview" hidden><header><button id="pclose" aria-label="Close photo">✕</button><span id="ptitle"></span><button id="preplace">Replace</button><button id="premove">Remove</button></header><div id="pstage"><img id="pimg" alt="Photo of the synth" draggable="false"></div></div>
@@ -239,11 +240,11 @@ function drawKnob(c,v,on){
   marks.forEach(m=>{const a=ang(c,m),p=pol(c.x,c.y,a,31),q=pol(c.x,c.y,a,38),n=pol(c.x,c.y,a,48);
     o+=`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="#e8ddc2" stroke-width="2.5"/>`+txt(n[0],+n[1]+4,Math.abs(m),11)});
   const a=ang(c,v),p=pol(c.x,c.y,a,6),q=pol(c.x,c.y,a,26);
-  return o+`<circle cx="${c.x}" cy="${c.y}" r="28" fill="#0d0d0d" stroke="#575044" stroke-width="2"/><circle cx="${c.x}" cy="${c.y}" r="21" fill="${on?'#6f6759':'#2f2b24'}"/><line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="#e8ddc2" stroke-width="5" stroke-linecap="round"/>`;
+  return o+`<circle cx="${c.x}" cy="${c.y}" r="28" fill="#0d0d0d" stroke="#575044" stroke-width="2"/><circle cx="${c.x}" cy="${c.y}" r="21" fill="${on?'#6f6759':'#2f2b24'}"/><line data-k="${c.id}" data-a="${a}" style="transform-origin:${c.x}px ${c.y}px" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="#e8ddc2" stroke-width="5" stroke-linecap="round"/>`;
 }
 function drawSwitch(c,v){
   const h=c.o.length===3?50:40, y0=c.y-h/2, pos=c.o.length===1?0:v/(c.o.length-1);
-  let o=`<rect x="${c.x-11}" y="${y0}" width="22" height="${h}" rx="3" fill="#050505" stroke="#575044"/><rect x="${c.x-9}" y="${y0+2+pos*(h-22)}" width="18" height="18" rx="2" fill="#948b7a"/>`;
+  let o=`<rect x="${c.x-11}" y="${y0}" width="22" height="${h}" rx="3" fill="#050505" stroke="#575044"/><rect data-s="${c.id}" data-y="${y0+2+pos*(h-22)}" x="${c.x-9}" y="${y0+2+pos*(h-22)}" width="18" height="18" rx="2" fill="#948b7a"/>`;
   if(c.sec==='mod'){
     if(c.o===WD)o+=txt(c.x,y0-10,'WHEEL',11)+txt(c.x,y0+h+18,'DIRECT',11);
     else o+=['WH','OFF','DIR'].map((t,i)=>txt(c.x-28,c.y-19+i*23,t,10)).join('')+txt(c.x,c.y+42,c.l.slice(3),11);
@@ -324,7 +325,7 @@ function patchSVG(){
   JACKS.forEach(([id,l,,dir],i)=>{const [x,y]=cell(i), dim=pending&&pending!==id&&(used.includes(id)||jack(pending)[3]===dir);
     o+=`<g opacity="${dim?.3:1}">`+txt(x,y-34,l,PANELFACE?13.5:15)+`<circle cx="${x}" cy="${y}" r="23" fill="${pending===id?COLORS[nextColor(cur.cables)]:'#050505'}" stroke="#c9bfa6" stroke-width="4"/>`+txt(x,y+46,dir==='in'?'IN':'OUT',12,'middle','#a79d86')+'</g>'});
   cur.cables.forEach(cb=>{const [a,b]=cb,col=tint(cb),[x1,y1]=at(a),[x2,y2]=at(b),d=Math.max(y1,y2)+70,bx=Math.abs(x1-x2)<60?(x1>500?-60:60):0,path=`M${x1} ${y1}C${x1+bx} ${d} ${x2+bx} ${d} ${x2} ${y2}`;
-    o+=`<path d="${path}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" opacity=".85"/>`+[[x1,y1],[x2,y2]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="17" fill="${col}"/><circle cx="${x}" cy="${y}" r="6" fill="#333"/>`).join('')});
+    o+=`<path data-c="${a}-${b}" pathLength="1" d="${path}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" opacity=".85"/>`+[[x1,y1],[x2,y2]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="17" fill="${col}"/><circle cx="${x}" cy="${y}" r="6" fill="#333"/>`).join('')});
   return o;
 }
 function tapJack(id){
@@ -347,7 +348,8 @@ function schemSVG(v,cables){
   JACKS.forEach(j=>{o+=`<circle cx="${j[2]}" cy="72" r="14" fill="none" stroke="#c9bfa6" stroke-width="4"/>`});
   const paths=slack(cables,72);
   cables.forEach((cb,i)=>{const col=tint(cb),x1=jack(cb[0])[2],x2=jack(cb[1])[2];
-    o+=`<path d="${paths[i]}" fill="none" stroke="#171511" stroke-width="17" stroke-linecap="round" opacity=".55"/><path d="${paths[i]}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round"/>`+[x1,x2].map(x=>`<circle cx="${x}" cy="72" r="13" fill="${col}"/>`).join('')});
+    const tag=`data-c="${cb[0]}-${cb[1]}" data-sway="72" pathLength="1"`;
+    o+=`<path ${tag} d="${paths[i]}" fill="none" stroke="#171511" stroke-width="17" stroke-linecap="round" opacity=".55"/><path ${tag} d="${paths[i]}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round"/>`+[x1,x2].map(x=>`<circle cx="${x}" cy="72" r="13" fill="${col}"/>`).join('')});
   return o;
 }
 // The editor keeps the layout of the real panel. Sections share one scale and frame width;
@@ -361,6 +363,34 @@ function frame(w,h,name){
   const k=w/ZW; // line, corner and title look the same on screen whatever the width
   return `<rect width="${w}" height="${h+48}" fill="#1f1c17"/><rect x="${PAD*k}" y="18" width="${w-PAD*2*k}" height="${h+14}" rx="${13*k}" fill="none" stroke="#e8ddc2" stroke-width="${2.5*k}"/><rect x="${w/2-(name.length*6.85+8)*k}" y="8" width="${(name.length*13.7+16)*k}" height="20" fill="#1f1c17"/>`+txt(w/2,18+6*k,name,16*k);
 }
+// Motion only answers a touch or shows what changed. None of it when the phone asks for less.
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+const EASE='cubic-bezier(.45,0,.25,1)'; // slow start, slow finish
+const move=(e,frames,duration,easing=EASE)=>{if(!calm.matches&&e.animate)e.animate(frames,{duration,easing})};
+// knobs turn and levers slide from where they were last drawn in this picture
+function glide(svg,key){
+  const was=svg.glideKey===key?svg.glidePos:null, now={};
+  svg.querySelectorAll('[data-k],[data-s]').forEach(e=>{
+    const knob=e.dataset.k!==undefined, id=knob?'k'+e.dataset.k:'s'+e.dataset.s, to=+(knob?e.dataset.a:e.dataset.y);
+    now[id]=to;
+    if(!was||!(id in was)||was[id]===to)return;
+    const d=was[id]-to;
+    move(e,knob?[{transform:`rotate(${d}deg)`},{transform:'rotate(0deg)'}]:[{transform:`translateY(${d}px)`},{transform:'translateY(0)'}],knob?320:280);
+  });
+  svg.glideKey=key;svg.glidePos=now;
+}
+// a cable just plugged in runs to its jack and settles
+function drop(svg,keys){
+  svg.querySelectorAll('[data-c]').forEach(e=>{
+    if(!keys.includes(e.dataset.c))return;
+    move(e,[{strokeDasharray:'1 1',strokeDashoffset:1},{strokeDasharray:'1 1',strokeDashoffset:0}],480);
+    if(e.dataset.sway){
+      e.style.transformOrigin=`0px ${e.dataset.sway}px`;
+      move(e,[{transform:'scaleY(1.1)'},{transform:'scaleY(.96)',offset:.55},{transform:'scaleY(1.012)',offset:.8},{transform:'scaleY(1)'}],900,'ease-in-out');
+    }
+  });
+}
+let plugged={id:null,keys:[]};
 function paint(){
   const all=schemSVG(cur.v,cur.cables);
   const [,name,x,y,x2,y2]=SECS.find(z=>z[0]===sec);
@@ -369,6 +399,12 @@ function paint(){
   if(sec==='patch'){$('zoom').setAttribute('viewBox','0 -14 600 444');$('zoom').innerHTML=patchSVG()}
   else{const l=layout(sec);$('zoom').setAttribute('viewBox',`0 0 ${l.w} ${l.h+48}`);
     $('zoom').innerHTML=frame(l.w,l.h,name)+l.blocks.map(k=>`<g transform="translate(${k.dx} ${k.dy})">${panelSVG(cur.v,[],sel,true,k.src)}</g>`).join('')}
+  // while a knob is being dragged it follows the finger exactly
+  if(drag&&drag.moved){$('zoom').glideKey=null}else glide($('zoom'),cur.id+sec);
+  const keys=cur.cables.map(c=>c[0]+'-'+c[1]);
+  const fresh=plugged.id===cur.id?keys.filter(k=>!plugged.keys.includes(k)):[];
+  plugged={id:cur.id,keys};
+  if(fresh.length){drop($('map'),fresh);drop($('zoom'),fresh)}
 }
 function setVal(c,v){
   if(c.t==='k'){const st=stepOf(c);v=+(Math.round(Math.min(c.max,Math.max(c.min,v))/st)*st).toFixed(1)}
@@ -432,7 +468,15 @@ function openLens(id){lensAt=SECS.findIndex(z=>z[0]===id);$('lens').hidden=false
 const stepLens=d=>{lensAt=(lensAt+d+SECS.length)%SECS.length;drawLens()};
 $('big').onclick=e=>{const id=e.target.dataset.sec;if(id)openLens(id)};
 $('lprev').onclick=()=>stepLens(-1);$('lnext').onclick=()=>stepLens(1);$('lclose').onclick=$('veil').onclick=()=>{$('lens').hidden=true};
-function openFull(){$('full').hidden=false;document.body.style.overflow='hidden';$('fname').textContent=cur.name||'Untitled';$('lens').hidden=true;$('sheetnotes').hidden=true;$('sheetnotes').textContent=cur.notes;$('shownotes').hidden=!cur.notes.trim();renderPhoto();drawFull()}
+function openFull(){$('full').hidden=false;document.body.style.overflow='hidden';$('fname').textContent=cur.name||'Untitled';$('lens').hidden=true;$('sheetnotes').hidden=true;$('sheetnotes').textContent=cur.notes;$('shownotes').hidden=!cur.notes.trim();renderPhoto();drawFull();sweep($('big'))}
+// each knob eases the last few degrees into place, after the panel is on screen
+function sweep(svg){
+  if(calm.matches)return;
+  svg.querySelectorAll('[data-k]').forEach(e=>{
+    const a=+e.dataset.a, from=-Math.sign(a)*Math.min(Math.abs(a),45);
+    if(a&&e.animate)e.animate([{transform:`rotate(${from}deg)`},{transform:'rotate(0deg)'}],{duration:1100,delay:300,fill:'backwards',easing:EASE});
+  });
+}
 $('open').onclick=openFull;
 $('shownotes').onclick=()=>{$('sheetnotes').hidden=!$('sheetnotes').hidden};
 $('sheetnotes').onclick=()=>{$('sheetnotes').hidden=true};
@@ -451,7 +495,7 @@ $('zoom').onpointerdown=e=>{
   paint();editor();
   drag={c:near[1],y:e.clientY,v:cur.v[sel]};$('zoom').setPointerCapture(e.pointerId);
 };
-$('zoom').onpointermove=e=>{if(drag&&Math.abs(e.clientY-drag.y)>3)setVal(drag.c,drag.v+(drag.y-e.clientY)/(drag.c.type==='oct'?40:180/(drag.c.max-drag.c.min)))};
+$('zoom').onpointermove=e=>{if(drag&&Math.abs(e.clientY-drag.y)>3&&(drag.moved=true))setVal(drag.c,drag.v+(drag.y-e.clientY)/(drag.c.type==='oct'?40:180/(drag.c.max-drag.c.min)))};
 $('zoom').onpointerup=$('zoom').onpointercancel=()=>{drag=null};
 
 // accept only known jacks from stored or imported data
@@ -759,7 +803,21 @@ $('makefolder').onclick=()=>{
 };
 $('foldername').onkeydown=e=>{if(e.key==='Enter')$('makefolder').click()};
 // let the switch be seen going down and its LED lighting before the screen changes
-function stomp(btn,go){btn.classList.add('down');setTimeout(()=>{btn.classList.remove('down');go();keepDraft()},160)}
+// like a real footswitch: down with the finger, back up on release, and the screen follows at once
+function stomp(btn,go){
+  if(btn.classList.contains('lit'))return;
+  btn.classList.add('lit');
+  const wait=Math.max(0,70-(performance.now()-(btn.pressed||0))); // a very quick tap still reaches the bottom
+  setTimeout(()=>btn.classList.remove('down'),wait);
+  setTimeout(()=>{go();keepDraft();btn.classList.remove('lit','down')},wait+130);
+}
+['golib','create'].forEach(id=>{
+  const b=$(id), up=()=>b.classList.remove('down');
+  b.addEventListener('pointerdown',()=>{b.pressed=performance.now();b.classList.add('down')});
+  // lifting normally is handled by the tap itself; sliding away just lets go
+  b.addEventListener('pointercancel',up);
+  b.addEventListener('pointerup',()=>setTimeout(()=>{if(!b.classList.contains('lit'))up()},90));
+});
 const note=t=>{$('note').textContent=t};
 function renderPicker(){
   const add=ids=>{db.setlist.push(...ids);persist();renderSet()};
@@ -920,11 +978,24 @@ async function exportPatch(p){
   try{await sheet(d,p,true);await deliver(safe(p.name)+'.pdf',d.output('blob'))}catch(e){say('Could not make the PDF.')}
 }
 $('pdf').onclick=()=>exportPatch(cur);
-$('setpdf').onclick=async()=>{
+// ask for the title first; it names both the first page and the file
+$('setpdf').onclick=()=>{
   if(!db.setlist.length){note('The setlist is empty.');return}
+  $('settitle').value='Setlist';$('setname').hidden=false;
+};
+$('settitle').onfocus=e=>setTimeout(()=>e.target.select(),0);
+$('setcancel').onclick=()=>{$('setname').hidden=true};
+$('setname').onclick=e=>{if(e.target===$('setname'))$('setname').hidden=true};
+$('setform').onsubmit=e=>{
+  e.preventDefault();
+  const title=$('settitle').value.trim()||'Setlist';
+  $('settitle').blur();$('setname').hidden=true;
+  exportSetlist(title);
+};
+async function exportSetlist(title){
   const d=makeDoc();if(!d)return;
   for(let i=0;i<db.setlist.length;i+=16){
-    const {c,g}=await newPage();header(g,'Setlist',db.setlist.length+' patches');
+    const {c,g}=await newPage();header(g,title,db.setlist.length+(db.setlist.length===1?' patch':' patches'));
     db.setlist.slice(i,i+16).forEach((id,k)=>{
       const x=M+Math.floor(k/8)*(W/2-M/2), y=250+(k%8)*112, p=byId(id);
       g.fillStyle=MUTE;g.font=face(34);g.fillText(String(i+k+1).padStart(2,'0'),x,y);
@@ -934,8 +1005,8 @@ $('setpdf').onclick=async()=>{
     put(d,c,i===0);
   }
   for(const id of new Set(db.setlist))await sheet(d,byId(id),false);
-  deliver('setlist.pdf',d.output('blob'));
-};
+  deliver(safe(title).replace(/\s+/g,' ')+'.pdf',d.output('blob'));
+}
 $('backup').onclick=async()=>{
   const kept={};
   for(const id of new Set(db.presets.map(p=>p.photo).filter(Boolean))){const d=await getPhoto(id);if(d)kept[id]=d}
@@ -963,6 +1034,15 @@ addEventListener('pagehide',keepDraft);document.addEventListener('visibilitychan
 let restored=false;
 try{const d=JSON.parse(localStorage.getItem(DRAFT));if(d&&d.id){cur={...blank(),...d,cables:clean(d.cables),v:cleanValues(d.v||{})};dirty=true;restored=true}}catch(e){}
 renderEdit();markSave();show('home');
+// powering on: every time the app is opened or brought back to the Home screen; nothing waits for it
+let booting=0;
+function boot(){
+  const h=$('home');clearTimeout(booting);
+  h.classList.remove('boot');void h.offsetWidth;h.classList.add('boot');
+  booting=setTimeout(()=>h.classList.remove('boot'),2000);
+}
+if(!restored)boot();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('home').hidden)boot()});
 if(restored){show('edit');say('Unsaved changes restored. Tap Save to keep them.')}
 if(!stored)say('This browser will not keep data. Export a backup.');
 </script>
@@ -1059,6 +1139,40 @@ input,select,textarea,.warm input,.warm textarea,#edit input,#edit textarea,#lib
 #edit #name{letter-spacing:0;padding-left:10px;padding-right:8px}
 #edit #camera{width:46px}
 #edit #save{min-width:108px;padding:0 10px}
+div#setname.warm{position:fixed;inset:0;z-index:9;display:flex;align-items:flex-start;justify-content:center;min-height:0;margin:0;padding:calc(70px + env(safe-area-inset-top)) 16px 20px;background:rgba(8,7,5,.82)}
+div#setname[hidden]{display:none}
+#setform{width:100%;max-width:420px;align-self:flex-start;display:flex;flex-direction:column;gap:12px;background:#201c16;border:1px solid #8d867a;border-radius:var(--r);padding:14px}
+#setform header{display:flex;justify-content:space-between;align-items:center}
+#setform h2{margin:0;font:400 12px Michroma,Optima,sans-serif;letter-spacing:.12em}
+#setform input{background:#100e0b;border:1px solid #45403a;padding:12px}
+#setform button{background:transparent;border:1px solid #45403a;padding:8px 12px;font-size:11px}
+#setform #setgo{background:var(--cream,#e8ddc2);border-color:var(--cream,#e8ddc2);color:#17140f;padding:14px}
+/* motion: short, never in the way (switched off by the reduced-motion rule above) */
+@keyframes veil{from{opacity:0}}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}}
+@keyframes lower{from{opacity:0;transform:translateY(-10px)}}
+div#quickmenu.warm,div#setname.warm,#mover,#full,#lens,#photoview{animation:veil .3s ease-in-out}
+#quickmenu>div,#mover>div{animation:rise .36s cubic-bezier(.45,0,.25,1)}
+#setform,#sheetnotes{animation:lower .34s cubic-bezier(.45,0,.25,1)}
+#newfolder,#movebar{animation:veil .3s ease-in-out}
+/* footswitches: quick down, springy release, LED fading out */
+#keys .cap{transition:transform .28s ease-in-out,box-shadow .28s ease-in-out}
+#keys button:active .cap,#keys .down .cap{transform:translateY(4px);transition:transform .09s ease-in-out,box-shadow .09s ease-in-out}
+#keys .led{transition:background .5s ease-in-out,box-shadow .5s ease-in-out}
+#keys button:active .led,#keys .down .led{transition:none}
+#keys .lit .led{background:#ff3b30;box-shadow:0 0 0 2px #56524a,0 0 8px 4px rgba(255,59,48,.6);transition:none}
+#keys .cap{transition:transform .13s ease-in-out,box-shadow .13s ease-in-out}
+#keys button:active:not(.lit) .cap,#keys .down .cap{transition:transform .06s ease-out,box-shadow .06s ease-out}
+#keys .lit:not(.down) .cap{transform:none;box-shadow:inset 0 1px 0 rgba(255,245,225,.35),inset 0 -2px 3px rgba(0,0,0,.35),0 4px 0 #26231f,0 5px 5px rgba(0,0,0,.7)}
+#home,#library,#edit{animation:veil .22s ease-in-out}
+@keyframes arrive{from{opacity:0;transform:translateY(8px)}}
+@keyframes poweron{0%,12%{background:#3f1210;box-shadow:inset 0 1px 1px rgba(0,0,0,.8),0 0 0 2px #56524a,0 0 0 3px #0d0c0a}40%,65%{background:#ff3b30;box-shadow:0 0 0 2px #56524a,0 0 8px 4px rgba(255,59,48,.6),0 0 0 3px #0d0c0a}100%{background:#3f1210;box-shadow:inset 0 1px 1px rgba(0,0,0,.8),0 0 0 2px #56524a,0 0 0 3px #0d0c0a}}
+#home.boot{animation:none}
+#home.boot #plate{animation:arrive .6s cubic-bezier(.45,0,.25,1) backwards}
+#home.boot #keys{animation:arrive .6s cubic-bezier(.45,0,.25,1) .18s backwards}
+#home.boot #recentbox{animation:arrive .6s cubic-bezier(.45,0,.25,1) .36s backwards}
+#home.boot #keys .led{animation:poweron 1.1s ease-in-out .6s}
+#home.boot #golib .led{animation-delay:.74s}
 /* installed app: keep clear of the home indicator and the side notches */
 nav{padding-bottom:max(16px,env(safe-area-inset-bottom));padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 div#movebar.warm{bottom:calc(96px + env(safe-area-inset-bottom))}

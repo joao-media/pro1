@@ -100,7 +100,7 @@ small:empty{display:none!important}
 </style>
 <nav><div><button data-v="home" class="on">Home</button><button data-v="library">Library</button><button data-v="edit">Edit</button></div></nav>
 <div id="full" hidden><div id="bar"><button id="close" aria-label="Close full view">✕</button><span id="fname"></span><button id="showphoto">+ Photo</button><button id="shownotes">Notes</button><button id="toedit">Edit</button></div><svg id="big" role="img" aria-label="Full synth panel"></svg><div id="hint">Tap a section to read its values</div>
-<div id="veil"></div><div id="lens" hidden><div id="lenshead"><button id="lprev" aria-label="Previous section">‹</button><strong id="lname"></strong><button id="lnext" aria-label="Next section">›</button><button id="lclose" aria-label="Back to the whole panel">✕</button></div><svg id="lensart" hidden></svg><div id="lenslist" hidden></div></div>
+<div id="veil"></div><div id="lens" hidden><div id="lenshead"><button id="lprev" aria-label="Previous section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4L7 12l8 8"/></svg></button><button id="lnext" aria-label="Next section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg></button><strong id="lname"></strong><button id="lclose" aria-label="Back to the whole panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><svg id="lensart" hidden></svg><div id="lenslist" hidden></div></div>
 <div id="sheetnotes" hidden></div></div>
 <div id="tools" hidden>
   <div class="sheethead"><h2>Export setlist</h2><button id="closetools" aria-label="Close">✕</button></div>
@@ -1192,6 +1192,21 @@ div#quickmenu.warm,div#setname.warm,#mover,#full,#lens,#photoview{animation:veil
 #home.boot #golib .led{animation-delay:1.39s}
 #home #recentbox{border-color:#5a5242}
 #home #recentbox h2{color:var(--soft)}
+/* arrows together on the left, close alone on the right, title in the true centre */
+#lenshead{justify-content:flex-start}
+#lenshead strong{position:absolute;left:50%;transform:translateX(-50%);flex:none;white-space:nowrap;pointer-events:none}
+#lenshead #lclose{margin-left:auto}
+#lenshead button{min-width:58px}
+#lenshead button{min-width:70px;display:flex;align-items:center;justify-content:center;padding:0}
+#lprev,#lnext{border-color:#8d867a}
+#lprev svg,#lnext svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+/* one weight for the three: same frame, same line */
+#lprev,#lnext,#lclose{border-color:#625c50}
+#lprev svg,#lnext svg,#lclose svg{width:18px;height:18px;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+/* softer line, and a taller band with an edge so the centring reads */
+#lprev svg,#lnext svg,#lclose svg{display:block;stroke:#bdb399;stroke-width:2}
+#lenshead{height:50px;min-height:50px;padding:0 8px;box-sizing:border-box;border-bottom:1px solid #3a362d}
+#lenshead button{margin-top:0;margin-bottom:0;align-self:center}
 /* installed app: keep clear of the home indicator and the side notches */
 nav{padding-bottom:max(16px,env(safe-area-inset-bottom));padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 div#movebar.warm{bottom:calc(96px + env(safe-area-inset-bottom))}
